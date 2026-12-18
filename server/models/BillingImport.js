@@ -67,9 +67,17 @@ const billingImportSchema = new Schema(
     },
     currency: {
       type: String,
-      required: true,
+      required() {
+        return this.status !== "failed";
+      },
       uppercase: true,
       match: /^[A-Z]{3}$/,
+    },
+    sourceFileHash: {
+      type: String,
+      required: true,
+      match: /^[a-f0-9]{64}$/,
+      immutable: true,
     },
     billingPeriodStart: {
       type: Date,
@@ -106,6 +114,22 @@ billingImportSchema.pre("validate", function validateBillingPeriod() {
 
 billingImportSchema.index({ status: 1, uploadedAt: -1 });
 billingImportSchema.index({ provider: 1, billingPeriodStart: 1, billingPeriodEnd: 1 });
+billingImportSchema.index(
+  {
+    provider: 1,
+    billingPeriodStart: 1,
+    billingPeriodEnd: 1,
+    sourceFileHash: 1,
+  },
+  {
+    name: "uniq_completed_import_provider_period_hash",
+    unique: true,
+    partialFilterExpression: {
+      status: "completed",
+      sourceFileHash: { $type: "string" },
+    },
+  },
+);
 
 const BillingImport =
   mongoose.models.BillingImport ||
